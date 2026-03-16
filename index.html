@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Obras Pro</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background-color: #f4f4f4; }
+        .card { background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        input, select, button { width: 100%; padding: 10px; margin: 5px 0; border-radius: 4px; border: 1px solid #ccc; }
+        button { background-color: #28a745; color: white; font-weight: bold; cursor: pointer; }
+        h2 { color: #333; }
+        .status { color: #007bff; font-weight: bold; margin-top: 10px; text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #007bff; color: white; }
+    </style>
+</head>
+<body>
+
+    <h2>🏗️ Gestor de Obras</h2>
+
+    <div class="card">
+        <h3>Nova Obra</h3>
+        <input type="text" id="nomeObra" placeholder="Nome da Obra">
+        <button onclick="criarObra()">Adicionar à Lista</button>
+        <button onclick="consultarObra()" style="background-color: #6c757d;">Consultar Evolução</button>
+    </div>
+
+    <div class="card">
+        <h3>Registar Despesa</h3>
+        <select id="selecionarObra"><option value="">Escolha a Obra</option></select>
+        <select id="categoria">
+            <option value="Fundação">Fundação</option>
+            <option value="Terraplanagem">Terraplanagem</option>
+            <option value="Paredes">Paredes</option>
+            <option value="Acabamento">Acabamento</option>
+        </select>
+        <input type="number" id="valorDespesa" placeholder="Valor (R$)">
+        <input type="date" id="dataDespesa">
+        <input type="text" id="descDespesa" placeholder="Descrição">
+        <label>📸 Comprovativo:</label>
+        <input type="file" id="fotoRecibo" accept="image/*,application/pdf">
+        <button id="btnSalvar" onclick="processarEnvio()" style="background-color: #007bff;">Salvar na Nuvem</button>
+        <div id="statusEnvio" class="status"></div>
+    </div>
+
+    <div class="card">
+        <h3>Resumo Financeiro</h3>
+        <div id="resultado"></div>
+    </div>
+
+    <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;"></iframe>
+
+    <script>
+        const URL_GOOGLE = "https://script.google.com/macros/s/AKfycbzegy7iRtfHCH7Meu9qF9hP8ud0d0pfA1QZ5lK868f3MNwHHrVjOoluZl_DKDpBsuiznQ/exec"; // RECOLE SUA URL AQUI
+
+        function criarObra() {
+            let nome = document.getElementById('nomeObra').value;
+            if(nome) {
+                let select = document.getElementById('selecionarObra');
+                let opt = document.createElement('option');
+                opt.value = nome; opt.innerHTML = nome;
+                select.appendChild(opt);
+                document.getElementById('nomeObra').value = "";
+                alert("Obra adicionada localmente!");
+            }
+        }
+
+        function buscarDados(callbackNome) {
+            const script = document.createElement('script');
+            script.src = URL_GOOGLE + "?callback=" + callbackNome;
+            document.body.appendChild(script);
+        }
+
+        function carregarObras() { buscarDados("processarObras"); }
+
+        function processarObras(dados) {
+            const select = document.getElementById('selecionarObra');
+            select.innerHTML = '<option value="">Escolha a Obra</option>';
+            let obras = [...new Set(dados.slice(1).map(item => item[0]))];
+            obras.forEach(n => { if(n) { let o = document.createElement('option'); o.value=n; o.innerHTML=n; select.appendChild(o); }});
+        }
+
+        function consultarObra() {
+            window.obraEscolhida = document.getElementById('selecionarObra').value;
+            if(!window.obraEscolhida) return alert("Selecione uma obra!");
+            buscarDados("renderizarConsulta");
+        }
+
+        function renderizarConsulta(dados) {
+            let total = 0;
+            let html = "<table><tr><th>Cat</th><th>Valor</th><th>Obs</th></tr>";
+            dados.slice(1).forEach(row => {
+                if(row[0] === window.obraEscolhida) {
+                    let v = parseFloat(row[2]) || 0; total += v;
+                    html += `<tr><td>${row[1]}</td><td>R$ ${v.toFixed(2)}</td><td>${row[4] || '-'}</td></tr>`;
+                }
+            });
+            document.getElementById('resultado').innerHTML = `<strong>Total: R$ ${total.toFixed(2)}</strong>` + html + "</table>";
+        }
+
+        function processarEnvio() {
+            const status = document.getElementById('statusEnvio');
+            const fileInput = document.getElementById('fotoRecibo');
+            status.innerHTML = "🚀 Preparando envio...";
+
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) { 
+                    enviarFormulario(e.target.result.split(",")[1], file.type, file.name); 
+                };
+                reader.readAsDataURL(file);
+            } else {
+                enviarFormulario("", "", "");
+            }
+        }
+
+        function enviarFormulario(base64, mime, nome) {
+            const form = document.createElement('form');
+            form.method = "POST";
+            form.action = URL_GOOGLE;
+            form.target = "hidden_iframe";
+
+            const dados = {
+                obra: document.getElementById('selecionarObra').value,
+                categoria: document.getElementById('categoria').value,
+                valor: document.getElementById('valorDespesa').value,
+                data: document.getElementById('dataDespesa').value,
+                descricao: document.getElementById('descDespesa').value,
+                foto: base64,
+                mimetype: mime,
+                nomeArquivo: nome
+            };
+
+            for (let key in dados) {
+                let input = document.createElement('input');
+                input.type = "hidden"; input.name = key; input.value = dados[key];
+                form.appendChild(input);
+            }
+
+            document.body.appendChild(form);
+            form.submit();
+            document.getElementById('statusEnvio').innerHTML = "✅ Salvo com sucesso!";
+            alert("Dados e foto enviados!");
+            document.body.removeChild(form);
+        }
+
+        window.onload = carregarObras;
+    </script>
+</body>
+</html>
