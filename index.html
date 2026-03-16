@@ -75,12 +75,26 @@
 
         function carregarObras() { buscarDados("processarObras"); }
 
-        function processarObras(dados) {
-            const select = document.getElementById('selecionarObra');
-            select.innerHTML = '<option value="">Escolha a Obra</option>';
-            let obras = [...new Set(dados.slice(1).map(item => item[0]))];
-            obras.forEach(n => { if(n) { let o = document.createElement('option'); o.value=n; o.innerHTML=n; select.appendChild(o); }});
-        }
+  function processarObras(dados) {
+    const select = document.getElementById('selecionarObra');
+    
+    // 1. Limpa a lista atual e deixa apenas o aviso
+    select.innerHTML = '<option value="">Escolha a Obra</option>';
+    
+    // 2. Pega apenas a primeira coluna (Nomes das Obras), ignorando o cabeçalho
+    // e remove nomes repetidos e espaços vazios
+    let obrasUnicas = [...new Set(dados.slice(1).map(item => item[0]))].filter(n => n);
+
+    // 3. Adiciona cada obra encontrada na planilha ao menu suspenso
+    obrasUnicas.forEach(nome => {
+        let opt = document.createElement('option');
+        opt.value = nome;
+        opt.innerHTML = nome;
+        select.appendChild(opt);
+    });
+    
+    console.log("Obras carregadas com sucesso!");
+}
 
         function consultarObra() {
             window.obraEscolhida = document.getElementById('selecionarObra').value;
